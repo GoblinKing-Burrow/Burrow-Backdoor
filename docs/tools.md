@@ -100,7 +100,7 @@ Inspect one sanitized mod job when the caller has global diagnostic scope.
 | Argument | Type | Requirement and constraints |
 | --- | --- | --- |
 | `modId` | string | **required**; maxLength: 128; pattern: `^[a-z0-9]+(?:-[a-z0-9]+)*$` |
-| `jobId` | string | **required**; pattern: `^[A-Za-z0-9_-]{1,128}$` |
+| `jobId` | string | **required**; pattern: `^[A-Za-z0-9_.:-]{1,80}$` (1–80 ASCII letters, digits, `_`, `-`, `.`, or `:`) |
 
 ### burrow_health
 

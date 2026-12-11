@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtemp, mkdir, cp, rm } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,6 +42,17 @@ test('actual Core loads Backdoor with caller-scoped diagnostics and independentl
       throw new Error('mod_authority_forbidden');
     },
   };
+  const { modJobs } = await import(path.join(core, 'src/mod-diagnostics.mjs'));
+  const ids = ['job.dot', 'job:colon', 'A_-.:' + 'x'.repeat(75)];
+  const detailIds = [];
+  const fixtureMods = [{ id: 'fixture', status: 'loaded', diagnosticsSupported: true, host: {
+    invoke: async (operation, input) => operation === 'diagnostic-list'
+      ? { jobs: ids.map(id => ({ id, status: 'running' })), hasMore: false }
+      : (detailIds.push(input), { id: input, status: 'running' }),
+  } }];
+  const source = readFileSync(path.join(core, 'scripts/burrow-ui.mjs'), 'utf8');
+  const boundary = vm.createContext({ modJobs, modLifecycle: { getMods: () => fixtureMods } });
+  vm.runInContext(source.slice(source.indexOf('const runtimeDiagnostics = Object.freeze({'), source.indexOf('\n// Stable Core facade')).replace('const runtimeDiagnostics =', 'globalThis.runtimeDiagnostics ='), boundary);
   const diagnosticCalls = [];
   const managementCalls = [];
   const apiCalls = [];
@@ -62,7 +74,15 @@ test('actual Core loads Backdoor with caller-scoped diagnostics and independentl
       agents: { get: async (id) => ({ id, enabled: true }), list: async () => [{ id: 'one', name: 'One', enabled: true }, { id: 'diagnostic', name: 'Diagnostic', enabled: true }, { id: 'admin', name: 'Admin', enabled: true }] },
       models: {}, scheduledJobs: {}, conversations: {},
     },
-    runtimeDiagnostics: { read: async (input, options) => (diagnosticCalls.push({ input, options }), { effectiveAgentId: input.agentId || options.caller.agentId, global: options.global }) },
+    runtimeDiagnostics: { read: async (input, options) => {
+      if (['mod-jobs', 'mod-job'].includes(input.operation)) {
+        const result = await boundary.runtimeDiagnostics.read(input, options);
+        diagnosticCalls.push({ input, options });
+        return result;
+      }
+      diagnosticCalls.push({ input, options });
+      return { effectiveAgentId: input.agentId || options.caller.agentId, global: options.global };
+    } },
     modManagement: managementFixture(managementCalls),
     coreApi: { request: async (input, options) => (apiCalls.push({ input, options }), apiResponses.get(input.path) || apiResult) },
     modAuthority,
@@ -111,6 +131,25 @@ test('actual Core loads Backdoor with caller-scoped diagnostics and independentl
   }
   assert.deepEqual(await mod.host.invokeTool('burrow_get_provider_requests', { runId: 'run', requestId: 'post-tool' }, { agentId: 'one', sessionId: 'own' }), { effectiveAgentId: 'one', global: false });
   assert.deepEqual(diagnosticCalls.at(-1).input, { operation: 'provider-requests', runId: 'run', requestId: 'post-tool' });
+  // Exercise the actual host JSON schema and Backdoor handler, not a regex copy.
+  const listed = await mod.host.invokeTool('burrow_list_mod_jobs', { modId: 'fixture' }, { agentId: 'diagnostic' });
+  const jobIds = listed.jobs.map(job => job.id);
+  assert.deepEqual(jobIds, ids);
+  for (const jobId of jobIds) {
+    const detail = await mod.host.invokeTool('burrow_get_mod_job', { modId: 'fixture', jobId }, { agentId: 'diagnostic' });
+    assert.equal(detail.job.id, jobId);
+    assert.equal(detailIds.at(-1), jobId);
+    assert.deepEqual(diagnosticCalls.at(-1).input, { operation: 'mod-job', modId: 'fixture', jobId });
+  }
+  for (const jobId of ['x'.repeat(81), '', 'bad/id', 'bad id', 'é', 123, null, [], {}, true]) {
+    const before = diagnosticCalls.length;
+    await assert.rejects(mod.host.invokeTool('burrow_get_mod_job', { modId: 'fixture', jobId }, { agentId: 'diagnostic' }), error => error.statusCode === 400);
+    assert.equal(diagnosticCalls.length, before);
+  }
+  const beforeDeniedJob = diagnosticCalls.length;
+  await assert.rejects(mod.host.invokeTool('burrow_get_mod_job', { modId: 'fixture', jobId: jobIds[2] }, { agentId: 'one' }), /mod_route_failed/);
+  assert.equal(diagnosticCalls.length, beforeDeniedJob);
+
   const cursor = 'opaque-proof-cursor';
   await mod.host.invokeTool('burrow_list_run_proofs', { limit: 2, cursor }, { agentId: 'one', sessionId: 'own' });
   assert.deepEqual(diagnosticCalls.at(-1).input, { operation: 'run-proofs', limit: 2, cursor });
