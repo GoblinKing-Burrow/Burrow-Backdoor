@@ -385,3 +385,50 @@ for (const [section, key, grant, otherKey] of [
     assert.equal(copy(root).split('No agents are available.').length - 1, 1);
   }));
 }
+
+test('unavailable assignments count toward 256; correcting the draft preserves every retained ID', async () => {
+  const ids = Array.from({ length: 256 }, (_, i) => `offline-${i}`);
+  await fixture({ access: { ...defaultAccess, diagnosticAgentIds: ids } }, async ({ root, calls, draft }) => {
+    const controls = agentInputs(root);
+    controls[0].checked = true;
+    root.fire('change');
+    assert.match(copy(root), /Global Access: 257 selected/);
+    assert.equal(await draft().save(), false);
+    assert.equal(calls.length, 1);
+    controls[2].checked = false;
+    root.fire('change');
+    assert.equal(await draft().save(), true);
+    assert.deepEqual(JSON.parse(calls.at(-1).body).diagnosticAgentIds, ['agent-a', ...ids.slice(1)]);
+  });
+});
+
+for (const [key, id, panel] of [
+  ['coreApiAgentIds', '界'.repeat(86), 'Core API Access'],
+  ['modManagementAgentIds', 'a'.repeat(129), 'Admin Access'],
+  ['grants', 'bad\x7f', 'grants'],
+]) test(`refresh rejects invalid ${key} without PUT or losing draft`, async () => fixture({
+  refreshedAccess: { ...defaultAccess, [key]: [id] },
+}, async ({ root, calls, draft }) => {
+  agentInputs(root)[0].checked = true;
+  root.fire('change');
+  assert.equal(await root.fire('submit'), false);
+  assert.equal(calls.length, 2);
+  assert.ok(copy(root).includes(`${panel}: selected ID`));
+  assert.equal(draft().dirty, true);
+}));
+
+test('exact 128 units and 256 bytes are valid', async () => fixture({
+  agents: [{ id: '😀'.repeat(64) }],
+}, async ({ root, draft }) => {
+  agentInputs(root)[0].checked = true;
+  assert.equal(await draft().save(), true);
+}));
+
+test('a newly unavailable assignment on refresh cannot be silently dropped', async () => fixture({
+  refreshedAccess: { ...defaultAccess, diagnosticAgentIds: ['agent-b', 'new-offline'] },
+}, async ({ root, calls, draft }) => {
+  agentInputs(root)[0].checked = true;
+  assert.equal(await draft().save(), false);
+  assert.match(copy(root), /Global Access: unavailable assignments changed/);
+  assert.equal(calls.length, 2);
+}));

@@ -44,9 +44,30 @@ const el = (tag, text, className) => {
   return node;
 };
 
+const panels = {
+  diagnosticAgentIds: 'Global Access',
+  modManagementAgentIds: 'Admin Access',
+  coreApiAgentIds: 'Core API Access',
+  grants: 'Admin Access / Core API Access grants',
+};
+
+// Mirror Core mod-authority.replace without normalizing or trimming identifiers.
+function replacementError(payload) {
+  const encoder = new TextEncoder();
+  for (const [key, panel] of Object.entries(panels)) {
+    const ids = payload[key];
+    if (ids.length > 256) return `${panel}: ${ids.length} selected. The limit is 256, including unavailable entries.`;
+    if (new Set(ids).size !== ids.length) return `${panel}: duplicate IDs are not allowed.`;
+    const index = ids.findIndex(id => typeof id !== 'string' || !id || id.length > 128
+      || encoder.encode(id).length > 256 || /[\x00-\x1f\x7f]/.test(id));
+    if (index >= 0) return `${panel}: selected ID ${index + 1} must be nonempty, without control characters, and fit both 128 UTF-16 units and 256 UTF-8 bytes.`;
+  }
+  return '';
+}
+
 function readStrings(result, key) {
   if (!Array.isArray(result?.[key]) || result[key].some(value => typeof value !== 'string' || !value)) {
-    throw new Error('Core returned an invalid Backdoor access response.');
+    throw new Error(`${panels[key] ?? key}: Core returned an invalid Backdoor access response.`);
   }
   return [...result[key]];
 }
@@ -61,7 +82,7 @@ function readAccess(result) {
     restartRequired: result?.restartRequired,
   };
   for (const key of ['grants', 'modManagementAgentIds', 'coreApiAgentIds', 'diagnosticAgentIds', 'declaredCapabilities']) {
-    if (new Set(access[key]).size !== access[key].length) throw new Error('Core returned an invalid Backdoor access response.');
+    if (new Set(access[key]).size !== access[key].length) throw new Error(`${panels[key] ?? key}: Core returned an invalid Backdoor access response.`);
   }
   if (typeof access.restartRequired !== 'boolean') throw new Error('Core returned an invalid Backdoor access response.');
   return access;
@@ -124,7 +145,7 @@ export function mountSettings({ section, primary, overflow, accessApi, agents, s
   };
   const setSaving = next => {
     saving = next;
-    save.disabled = next || !isDirty();
+    save.disabled = next || !isDirty() || Boolean(replacementError(pendingReplacement(access)));
     save.textContent = next ? 'Saving…' : config.saveLabel;
     for (const group of inputs.values()) for (const input of group.values()) input.disabled = next;
     for (const input of capabilityInputs.values()) input.disabled = next;
@@ -187,9 +208,7 @@ export function mountSettings({ section, primary, overflow, accessApi, agents, s
       }
       renderAgents(group, nextAccess, box);
     }
-    save.disabled = true;
-    publishDraft();
-    setStatus(nextAccess.restartRequired ? 'A Core restart is still required for the latest capability grant.' : '');
+    changed();
   }
 
   async function readCurrent() {
@@ -235,15 +254,30 @@ export function mountSettings({ section, primary, overflow, accessApi, agents, s
     } : null);
   }
 
+  function pendingReplacement(current) {
+    const nextAccess = { ...current };
+    for (const group of groups) nextAccess[group.key] = selectedIds(group.key);
+    for (const [id, input] of capabilityInputs) {
+      nextAccess.grants = input.checked
+        ? [...new Set([...nextAccess.grants, id])]
+        : nextAccess.grants.filter(capability => capability !== id);
+    }
+    return replacement(nextAccess);
+  }
+
   function changed() {
-    save.disabled = saving || !isDirty();
-    setStatus(isDirty() ? 'Unsaved changes.' : access?.restartRequired ? 'A Core restart is still required for the latest capability grant.' : '');
+    const error = access && replacementError(pendingReplacement(access));
+    save.disabled = saving || !isDirty() || Boolean(error);
+    if (error) fail(error);
+    else setStatus(isDirty() ? 'Unsaved changes.' : access?.restartRequired ? 'A Core restart is still required for the latest capability grant.' : '');
     publishDraft();
   }
 
   async function saveAccess() {
     if (!active || saving || !access) return false;
     if (!isDirty()) return true;
+    const error = replacementError(pendingReplacement(access));
+    if (error) { fail(error); return false; }
     setSaving(true);
     setStatus('Saving…');
     try {
@@ -251,17 +285,20 @@ export function mountSettings({ section, primary, overflow, accessApi, agents, s
       // this panel preserves fields owned by other panels and any unknown grants.
       const current = await readCurrent();
       if (!active) return false;
-      const nextAccess = { ...current };
-      for (const group of groups) nextAccess[group.key] = selectedIds(group.key);
-      for (const [id, input] of capabilityInputs) {
-        nextAccess.grants = input.checked
-          ? [...new Set([...nextAccess.grants, id])]
-          : nextAccess.grants.filter(capability => capability !== id);
+      // An assignment added since load may have no checkbox in this draft.
+      for (const { key } of groups) {
+        if (current[key].some(id => !inputs.get(key).has(id))) {
+          fail(`${panels[key]}: unavailable assignments changed. Reload before saving.`);
+          return false;
+        }
       }
+      const payload = pendingReplacement(current);
+      const error = replacementError(payload);
+      if (error) { fail(error); return false; }
       const result = readAccess(await accessApi({
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(replacement(nextAccess)),
+        body: JSON.stringify(payload),
         signal: controller.signal,
       }));
       if (!active) return false;
