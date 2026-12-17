@@ -22,7 +22,7 @@ const diagnosticTools = [
   ['burrow_metrics','Read host process, configured-runtime-filesystem and load metrics.',object(), 'metrics'],
   ['burrow_list_mods','List installed mod lifecycle and diagnostic support.',object(), 'mods'],
   ['burrow_list_mod_jobs','List sanitized mod jobs when the caller has global diagnostic scope.',object({modId,limit:integer(100),cursor:string({maxLength:256})},['modId']), 'mod-jobs'],
-  ['burrow_mod_pending_operations','Read current Core-hosted mod capability operations when the caller has global diagnostic scope.',object({modId},['modId']), 'mod-pending'],
+  ['burrow_mod_pending_operations','Read pending Core operations and recent Mod health signals, errors, phases and correlated trace IDs (global diagnostics).',object({modId},['modId']), 'mod-pending'],
   ['burrow_get_mod_job','Inspect one sanitized mod job when the caller has global diagnostic scope.',object({modId,jobId:string({pattern:'^[A-Za-z0-9_.:-]{1,80}$'})},['modId','jobId']), 'mod-job'],
   ['burrow_health','Read Burrow runtime health and build identity.',object(), 'health'],
   ['burrow_runtime_status','Read runtime, release, model-selection, policy, retention and trace-observability status for an authorized agent.',object({agentId:agent}), 'runtime-status'],
@@ -62,13 +62,14 @@ const apiRequestSchema = object({
 }, ['path']);
 
 export function activate(context) {
+  const observe = (phase, fn) => context.telemetry ? context.telemetry.observe(phase, fn) : fn();
   for (const [name, description, inputSchema, operation] of diagnosticTools) context.tools.register({
     name, description, inputSchema, availability: 'mod-authorized',
     handler: (argumentsValue, caller) => context.runtimeDiagnostics.read({ ...allowlisted(argumentsValue, inputSchema), operation }, { signal: caller.signal }),
   });
   for (const [name, description, inputSchema, invoke] of managementTools) context.tools.register({
     name, description, inputSchema, availability: 'mod-authorized',
-    handler: (input = {}) => invoke({ context, input: allowlisted(input, inputSchema) }),
+    handler: (input = {}) => observe('dispatch', () => invoke({ context, input: allowlisted(input, inputSchema) })),
   });
   context.tools.register({
     name: 'burrow_api_request',

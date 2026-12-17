@@ -50,3 +50,7 @@ Brains tools expose saved-memory counts, metadata, embedding/index state, and re
 The separately approved full API tool can return complete private API bodies and perform writes. It does not inherit these diagnostic projections or scope limits; prefer the diagnostic tools when their lower-privilege view is sufficient.
 
 All arguments are listed in the [tool reference](tools.md).
+
+### Tracing a Mod operation
+
+With global diagnostics, call `burrow_mod_pending_operations` with `modId`. On compatible Core versions `operations` shows current capability calls; `recent` shows bounded, volatile phase outcomes including errors, even when job diagnostics are unsupported. Group by `traceId`, then follow `operationId` and `parentId`. `turnId`, `inputId` and `conversationId` here are hashed correlation keys, not API arguments. A successful `host.route` can mean admission only. For chat, compare `conversation.provider`, `conversation.streaming`, `conversation.persistence` and `conversation.execution` with `browser.submit`, `browser.stream` and `browser.render`. A browser observation is a client report, not a server receipt. Missing rows can mean a restart, eviction, a disconnected client or an older version. The cache works without a collector; exported traces and metrics use the operator's existing OTel configuration.
