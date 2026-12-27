@@ -2,7 +2,7 @@
 
 ## Native peer messaging is separate from diagnostics
 
-Use native `agent_send_message` directly for a known canonical agent ID or unique full display name, including spaces. Exact IDs take precedence; unknown or ambiguous names fail without sending. If discovery or disambiguation is necessary and your runtime exposes `agents_list`, use that native directory rather than loading Backdoor or inspecting health/sessions. The directory lists IDs, names and enabled state, not access to peer data. It supports optional `query`, `includeDisabled`, `limit` and `cursor`; follow `nextCursor` with unchanged filters. Narrow the query or limit if the provider budget omits cards.
+Use native `agent_send_message` directly for a known canonical agent ID or unique full display name, including spaces. Exact IDs take precedence; unknown or ambiguous names fail without sending. If discovery or disambiguation is necessary and your runtime exposes `agents_list`, use that native directory rather than loading Backdoor or inspecting health/sessions. The directory lists IDs, names and enabled state, not access to peer data. It supports optional `query` (up to 96 characters), `includeDisabled` (default false), `limit` (1–20; default 20) and `cursor`; follow `nextCursor` with unchanged filters. If `agent_directory_changed_restart_listing` is returned, discard the cursor and restart discovery rather than assuming the old page sequence remains valid. Only mod-owned agents with A2A enabled and a live owning provider appear. Narrow the query or limit if the provider budget omits cards.
 
 Ordinary A2A does not require a Backdoor skill/provider or an MCP catalog lookup. On older runtimes without native discovery, use a known accepted recipient or an available directory only when needed. Follow the installed tool schemas: updated skill instructions do not add tools to older runtimes.
 
@@ -30,7 +30,7 @@ Context tools return scalar context/compression information, not transcript, pro
 
 With compatible Core, use `burrow_get_provider_requests` with a retained `runId` and its source `sessionId` to list physical provider requests in recorded order. Omitting `sessionId` uses the caller’s session. Add a `requestId` returned by that list to read the corresponding saved redacted body. The existing self/global diagnostic scope applies, and full Core API access is not required.
 
-Captures have a three-day retention window, separate from longer-lived conversation or run evidence. Start with metadata and retrieve only the bodies needed. Redaction does not make prompt content public: request bodies can still contain private conversations, instructions or tool results. Review and redact before sharing.
+Captures have a three-day retention window, separate from longer-lived conversation or run evidence. The list records physical request IDs and distinguishes `available`, `expired`, `not_captured` and `unavailable`; a missing run or scope denial is not evidence of expiration. Inspect the selected redacted body rather than reconstructing the physical request from dialogue. Start with metadata and retrieve only the bodies needed. Redaction does not make prompt content public: request bodies can still contain private conversations, instructions or tool results. Review and redact before sharing.
 
 ## Installation-wide investigations
 

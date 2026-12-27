@@ -25,6 +25,8 @@ To revoke access, uncheck the relevant assignment or capability and save. Core c
 
 Unavailable agent assignments remain visible so operators can deliberately retain or remove them. Each panel refreshes before saving and preserves the other panels’ fields and unrelated grants. Updates are complete replacements and last-writer-wins; coordinate simultaneous operator edits.
 
+Public Backdoor 2026.12.16 and later check the full replacement before sending it and again after refreshing current settings. Each assignment or grant list allows up to 256 unique IDs, including unavailable entries. IDs must be nonempty, contain no ASCII control characters, and fit both 128 UTF-16 code units and 256 UTF-8 bytes. If validation fails, the UI identifies the affected panel and retains the draft without submitting it. If unavailable assignments changed since the panel loaded, reload and review them before saving.
+
 Backdoor loads on a compatible Core even without either administrative grant. If Core does not expose the effective API capability, `burrow_api_request` returns `{"ok":false,"error":"core_api_unavailable"}`. Ordinary diagnostics remain available. Tool discovery is not proof of authorization or of an effective host grant.
 
 ## Drafts and layout

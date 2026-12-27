@@ -6,7 +6,7 @@ This is the Core-owned settings contract used by Backdoor’s operator UI. Agent
 
 `GET /api/operator/mods/burrow-backdoor/access`
 
-Returns `grants`, `diagnosticAgentIds`, `modManagementAgentIds`, `coreApiAgentIds`, `declaredCapabilities`, and `restartRequired`. The first five fields are arrays of unique nonempty strings; `restartRequired` is boolean.
+A successful response includes `ok: true`, the `modId`, `grants`, `diagnosticAgentIds`, `modManagementAgentIds`, `coreApiAgentIds`, `declaredCapabilities`, and boolean `restartRequired`. The five list fields contain strings; `declaredCapabilities` is a read-only description of the installed manifest.
 
 ## Replace access
 
@@ -23,7 +23,7 @@ The JSON body is a complete replacement of the writable authority fields:
 }
 ```
 
-This illustration approves **both** independent capabilities; omit `core-api-v1` unless the Core API list should have unrestricted Core API reads/writes. `mod-management-v1` alone still authorizes only the eight management tools. Each capability has an independent agent list; there is no per-tool grant. All four writable arrays are required. Legacy `adminAgentIds` payloads are rejected. A one-time Core database migration copies previously shared assignments into both new lists to preserve existing access; subsequent updates have no shared-list fallback. It is not a command to overwrite your configuration. Preserve unrelated grants and the other panel’s assignment list. Refresh the current record immediately before saving. Concurrent saves are last-writer-wins, not a merge protocol.
+This illustration approves **both** independent capabilities; omit `core-api-v1` unless the Core API list should have unrestricted Core API reads/writes. `mod-management-v1` alone still authorizes only the eight management tools. Each capability has an independent agent list; there is no per-tool grant. All four writable arrays are required. Core rejects extra keys, duplicates, lists over 256 entries, empty strings, ASCII control characters and values longer than 128 UTF-16 code units or 256 UTF-8 bytes with `mod_authority_input_invalid` (HTTP 400). Requested grants must also be declared supported capabilities. Legacy `adminAgentIds` payloads are rejected. A one-time Core database migration copies previously shared assignments into both new lists to preserve existing access; subsequent updates have no shared-list fallback. It is not a command to overwrite your configuration. Preserve unrelated grants and the other panel’s assignment list. Refresh the current record immediately before saving. Concurrent saves are last-writer-wins, not a merge protocol.
 
 On Core builds containing the mod-access authentication fix, these routes follow Core’s operator-action contract:
 

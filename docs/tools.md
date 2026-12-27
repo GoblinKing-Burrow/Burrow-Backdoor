@@ -87,7 +87,7 @@ List sanitized mod jobs when the caller has global diagnostic scope.
 
 ### burrow_mod_pending_operations
 
-Read current Core-hosted mod capability operations when the caller has global diagnostic scope.
+Read current Core-hosted mod capability operations and bounded recent phase evidence when the caller has global diagnostic scope. `recent` can be present independently of the optional Mod job diagnostic interface.
 
 | Argument | Type | Requirement and constraints |
 | --- | --- | --- |
