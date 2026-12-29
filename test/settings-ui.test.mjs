@@ -432,3 +432,19 @@ test('a newly unavailable assignment on refresh cannot be silently dropped', asy
   assert.match(copy(root), /Global Access: unavailable assignments changed/);
   assert.equal(calls.length, 2);
 }));
+
+for (const { id: section } of settingsSections) {
+  test(`${section} buttons reflect and discard only the current draft without writing`, async () => fixture({ section }, ({ root, draft, calls }) => {
+    const action = label => root.descendants().find(node => node.textContent === label);
+    const save = action('Save changes'), discard = action('Discard');
+    assert.ok(save.disabled && discard.disabled);
+    const original = inputs(root)[0].checked;
+    inputs(root)[0].checked = !original;
+    root.fire('change');
+    assert.ok(draft().dirty && !save.disabled && !discard.disabled);
+    discard.fire('click');
+    assert.equal(inputs(root)[0].checked, original);
+    assert.ok(!draft().dirty && save.disabled && discard.disabled);
+    assert.equal(calls.length, 1);
+  }));
+}

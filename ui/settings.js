@@ -16,14 +16,12 @@ const sectionConfig = {
     description: 'Agents can inspect their own diagnostics by default. Select agents that may inspect diagnostics across all agents.',
     independence: 'This assignment does not grant or imply Burrow administrative access.',
     ariaLabel: 'Agents with global diagnostic access',
-    saveLabel: 'Save global access',
     savedMessage: 'Global access saved.',
   },
   'admin-access': {
     title: 'Burrow administrative access',
     description: 'Assign agents that may manage Burrow mods.',
     independence: 'This assignment does not grant or imply global diagnostic access.',
-    saveLabel: 'Save admin access',
     savedMessage: 'Admin access saved.',
     capabilities: [ADMIN_CAPABILITIES[0]],
   },
@@ -31,7 +29,6 @@ const sectionConfig = {
     title: 'Core API access',
     description: 'Assign agents that may use the Core API through Backdoor.',
     independence: 'This assignment does not grant or imply global diagnostic access.',
-    saveLabel: 'Save Core API access',
     savedMessage: 'Core API access saved.',
     capabilities: [ADMIN_CAPABILITIES[1]],
   },
@@ -123,12 +120,16 @@ export function mountSettings({ section, primary, overflow, accessApi, agents, s
   }
 
   const actions = el('div', null, 'model-actions');
-  const save = el('button', config.saveLabel, 'primary');
+  const save = el('button', 'Save changes', 'primary');
   save.type = 'submit';
   save.disabled = true;
   const feedback = el('p', 'Loading agent access…', 'settings-status');
   feedback.setAttribute('role', 'status');
-  actions.append(save);
+  const discard = el('button', 'Discard', 'secondary');
+  discard.type = 'button';
+  discard.disabled = true;
+  discard.addEventListener('click', discardAccess);
+  actions.append(discard, save);
   body.append(actions, feedback);
   primary.replace(form);
   overflow?.clear();
@@ -145,8 +146,9 @@ export function mountSettings({ section, primary, overflow, accessApi, agents, s
   };
   const setSaving = next => {
     saving = next;
-    save.disabled = next || !isDirty() || Boolean(replacementError(pendingReplacement(access)));
-    save.textContent = next ? 'Saving…' : config.saveLabel;
+    discard.disabled = next || !isDirty();
+    save.disabled = discard.disabled || Boolean(replacementError(pendingReplacement(access)));
+    save.textContent = next ? 'Saving…' : 'Save changes';
     for (const group of inputs.values()) for (const input of group.values()) input.disabled = next;
     for (const input of capabilityInputs.values()) input.disabled = next;
     publishDraft();
@@ -246,11 +248,15 @@ export function mountSettings({ section, primary, overflow, accessApi, agents, s
       || [...capabilityInputs].some(([id, input]) => input.checked !== access.grants.includes(id));
   }
 
+  function discardAccess() {
+    if (active && !saving && isDirty()) render(access);
+  }
+
   function publishDraft() {
     if (!active || typeof setDraft !== 'function') return;
     setDraft(access ? {
       dirty: isDirty(), busy: saving, save: saveAccess,
-      discard: () => { if (active && !saving) render(access); },
+      discard: discardAccess,
     } : null);
   }
 
@@ -267,7 +273,8 @@ export function mountSettings({ section, primary, overflow, accessApi, agents, s
 
   function changed() {
     const error = access && replacementError(pendingReplacement(access));
-    save.disabled = saving || !isDirty() || Boolean(error);
+    discard.disabled = saving || !isDirty();
+    save.disabled = discard.disabled || Boolean(error);
     if (error) fail(error);
     else setStatus(isDirty() ? 'Unsaved changes.' : access?.restartRequired ? 'A Core restart is still required for the latest capability grant.' : '');
     publishDraft();
@@ -324,6 +331,7 @@ export function mountSettings({ section, primary, overflow, accessApi, agents, s
     active = false;
     if (typeof setDraft === 'function') setDraft(null);
     controller.abort();
+    discard.removeEventListener('click', discardAccess);
     form.removeEventListener('change', changed);
     form.removeEventListener('submit', submit);
     primary.clear();

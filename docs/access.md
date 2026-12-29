@@ -17,9 +17,9 @@ Global diagnostics do not grant administration. Neither administrative grant add
 
 ## Set access
 
-Open **Settings → Backdoor → Global Access**. Check the agents that should see cross-agent diagnostics, then choose **Save global access**.
+Open **Settings → Backdoor → Global Access**. Check the agents that should see cross-agent diagnostics, then choose **Save changes**.
 
-Open **Admin Access**. Under **Mod management**, approve the capability and select trusted agents for the durable lifecycle tools. Choose **Save admin access**. Open **Core API Access**, separately approve the capability and select agents for the unrestricted API tool, then choose **Save Core API access**. The lists are independent: an agent can have management access, API access, both, or neither. Newly granted host capabilities require a Core restart; follow the panel's restart notice. Agent assignments and capability grants are separate parts of the authority record. The restart flag is a save-time signal, not persistent restart tracking; see the [operator API](operator-api.md).
+Open **Admin Access**. Under **Mod management**, approve the capability and select trusted agents for the durable lifecycle tools. Choose **Save changes**. Open **Core API Access**, separately approve the capability and select agents for the unrestricted API tool, then choose **Save changes**. The lists are independent: an agent can have management access, API access, both, or neither. Newly granted host capabilities require a Core restart; follow the panel's restart notice. Agent assignments and capability grants are separate parts of the authority record. The restart flag is a save-time signal, not persistent restart tracking; see the [operator API](operator-api.md).
 
 To revoke access, uncheck the relevant assignment or capability and save. Core checks authority on each API admission and again before starting queued management mutations. Revoking access does not undo a completed change; a request or operation already in progress may have committed. A saved new grant does not retroactively create `context.coreApi` in an existing host.
 
@@ -31,7 +31,7 @@ Backdoor loads on a compatible Core even without either administrative grant. If
 
 ## Drafts and layout
 
-Global Access uses the shared single-form layout. Admin Access and Core API Access each use that same single-form layout and desktop divider, with their own **Save admin access** and **Save Core API access** actions. Each capability has its own approval and agent selection. The Settings pane scrolls only when the assignments and controls no longer fit.
+Global Access uses the shared single-form layout. Admin Access and Core API Access each use that same single-form layout and desktop divider, each with its own **Save changes** and **Discard** actions. Each capability has its own approval and agent selection. The Settings pane scrolls only when the assignments and controls no longer fit.
 
 Pending changes use Burrow’s shared Save/Discard/Stay guard. Failed saves keep the draft and can be corrected or retried; controls are disabled while saving. The host must supply `setDraft`, `navigate` and `confirm`; older hosts display an update message instead of an unguarded editor.
 
