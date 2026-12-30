@@ -94,7 +94,7 @@ function replacement(access) {
   };
 }
 
-export function mountSettings({ section, primary, overflow, accessApi, agents, setDraft, navigate, confirm }) {
+export function mountSettings({ sharedActions, section, primary, overflow, accessApi, agents, setDraft, navigate, confirm }) {
   let active = true;
   let saving = false;
   let access = null;
@@ -129,7 +129,7 @@ export function mountSettings({ section, primary, overflow, accessApi, agents, s
   discard.type = 'button';
   discard.disabled = true;
   discard.addEventListener('click', discardAccess);
-  actions.append(discard, save);
+  if (sharedActions !== true) actions.append(discard, save);
   body.append(actions, feedback);
   primary.replace(form);
   overflow?.clear();
@@ -322,7 +322,7 @@ export function mountSettings({ section, primary, overflow, accessApi, agents, s
     }
   }
 
-  const submit = event => { event.preventDefault(); return saveAccess(); };
+  const submit = event => { event.preventDefault(); if (sharedActions !== true) return saveAccess(); };
   form.addEventListener('change', changed);
   form.addEventListener('submit', submit);
   void load();
