@@ -31,9 +31,9 @@ Backdoor loads on a compatible Core even without either administrative grant. If
 
 ## Drafts and layout
 
-Global Access uses the shared single-form layout. Admin Access and Core API Access each use that same single-form layout and desktop divider, each with its own **Save changes** and **Discard** actions. Each capability has its own approval and agent selection. The Settings pane scrolls only when the assignments and controls no longer fit.
+Global Access, Admin Access and Core API Access use independent save scopes in the same single-form layout, with separate approvals and agent selection. Matching Public 2026.12.30 Core and Mod builds use the shared Settings category-bar **Save changes** and **Discard**. Dirty sections remain mounted across subsection/category navigation. Save attempts independent pending scopes serially, preserving confirmed writes and remaining failures. Destructive editor replacement and leaving Settings use Save/Discard/Stay. Older compatible hosts retain local controls.
 
-Pending changes use Burrow’s shared Save/Discard/Stay guard. Failed saves keep the draft and can be corrected or retried; controls are disabled while saving. The host must supply `setDraft`, `navigate` and `confirm`; older hosts display an update message instead of an unguarded editor.
+Failed saves preserve the affected drafts. The host must provide `setDraft`, `navigate` and `confirm`; older incompatible hosts display an update message rather than unguarded controls.
 
 ## Trusted caller identity
 
