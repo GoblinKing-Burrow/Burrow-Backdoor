@@ -6,6 +6,8 @@ The 28 December Backdoor guides were reviewed against the [Public 2026.12.28 Bac
 
 **30 December delta:** [Public Backdoor 2026.12.30](https://github.com/GoblinKing-Burrow/Burrow-Backdoor/tree/v2026.12.30) uses shared Settings actions on compatible Core; the three access scopes remain independent. Tagged `ui/settings.js` matches the manifest-pinned owner code. All 36 tool registrations and runtime sources are unchanged. Yesterday’s source-guide correction shipped; no live calls were made.
 
+**31 December delta:** [Public Backdoor 2026.12.31](https://github.com/GoblinKing-Burrow/Burrow-Backdoor/tree/v2026.12.31) includes the prior access/source guide edits. All 36 registrations and arguments remain unchanged; the matching Public Core validates exact Execute routes and records caller-versus-worker history attribution. No live tool calls were made.
+
 ## Ordinary maintenance — 18 November 2026
 
 Compared Backdoor `8e79fe2109369423ad42e62e2668c69224702693` with the prior nightly baseline. The new `burrow_get_provider_requests` schema adds one diagnostic tool: 36 total, including 27 diagnostics. The tool reference, diagnostic workflow and privacy guidance now distinguish metadata listing from saved redacted request-body inspection. Tool registration and checked-in contract test definitions were inspected; application tests and live provider calls were not run. Compatible Core history support is required, and public packages may lag source.

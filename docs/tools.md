@@ -346,6 +346,8 @@ Inspect the returned schemas for the running Core before selecting a route. Any 
 
 For a route that accepts JSON, supply its documented method/path and `body`. For raw text or bytes, set the appropriate content-type header and use only `bodyText` or `bodyBase64`. Preserve the complete query string and encoded parameter values.
 
+Public Core 2026.12.31 requires the exact Task Board Execute route (`POST /api/task-board/tasks/<id>/execute`). Extra segments, a trailing slash or path navigation rejected by Core return 404; malformed IDs return 400 `task_id_invalid`. A valid missing ID returns HTTP 200 with `body.ok: false` and `task_not_found`; inspect the body, not only status. Admission with a running receipt is not completion. For Full Core API requests, task history’s `execution_started` records the authenticated calling agent and its session/run when present; details retain owning Mod, assigned worker, execution session and execution run. Use the worker receipt to inspect completion, not the initiator’s run.
+
 #### Result
 
 The tool returns the complete Core response object unchanged:
